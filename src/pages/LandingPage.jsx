@@ -46,8 +46,8 @@ export default function LandingPage() {
               ORVIA <span className="font-semibold">TROPICAL</span>
             </a>
             <div className="hidden md:flex gap-7 text-[15px] font-medium">
-              <a href="#products" className="hover:text-[#f4b631]">Products</a>
-              <a href="#why" className="hover:text-[#f4b631]">Why Orvia</a>
+              <a href="https://www.orviatropical.com/en/products" className="hover:text-[#f4b631]">Products</a>
+              <a href="https://www.orviatropical.com/en/about-us" className="hover:text-[#f4b631]">About Us</a>
               <a href="#contact" className="hover:text-[#f4b631]">Contact</a>
             </div>
             <div className="flex flex-wrap gap-2.5">
