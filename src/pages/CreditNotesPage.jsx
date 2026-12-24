@@ -207,6 +207,121 @@ function CreateCNModal({ onClose, onSaved }) {
   )
 }
 
+// ── Memo Fruits: standalone manual credit note (nothing is saved) ─────────────
+function MemoCreditNoteSection() {
+  const { showToast } = useToast()
+  const today = () => new Date().toISOString().slice(0, 10)
+  const empty = () => ({
+    cn_number: '', date: today(), buyer_name: '', buyer_address: '',
+    invoice_no: '', container_no: '', seawaybill_no: '',
+    description: '', amount: '', currency: 'USD',
+  })
+  const [form, setForm] = useState(empty)
+  const [busy, setBusy] = useState(false)
+  function set(key, val) { setForm(f => ({ ...f, [key]: val })) }
+
+  async function generate() {
+    if (!form.cn_number.trim()) { showToast('Credit note numarası zorunludur', 'error'); return }
+    if (!form.buyer_name.trim()) { showToast('Alıcı adı zorunludur', 'error'); return }
+    if (!form.amount || isNaN(Number(form.amount)) || Number(form.amount) <= 0) {
+      showToast('Geçerli bir tutar girin', 'error'); return
+    }
+    setBusy(true)
+    try {
+      const res = await fetch('/api/pdf/credit-note-memo', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, amount: Number(form.amount) }),
+      })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: 'PDF oluşturulamadı' }))
+        throw new Error(err.error || 'PDF oluşturulamadı')
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${form.cn_number.trim().replace(/[^A-Za-z0-9 ._-]/g, '_')}.pdf`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      showToast(e.message || 'PDF oluşturulamadı', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="card p-5 space-y-4">
+      <div>
+        <div className="flex items-center gap-2">
+          <ReceiptText size={18} className="text-rose-600" />
+          <h2 className="font-bold text-gray-900">Memo Fruits</h2>
+        </div>
+        <p className="text-xs text-gray-400 mt-1">
+          Manuel credit note. Satıcı: Memo Fruits. Sistemden bağımsızdır, hiçbir şey kaydedilmez; sayfa kapanınca form temizlenir.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label className="label">Credit Note No <span className="text-red-500">*</span></label>
+          <input className="input" value={form.cn_number} onChange={e => set('cn_number', e.target.value)} placeholder="Ör: MF-CN-2026-001" />
+        </div>
+        <div>
+          <label className="label">Tarih</label>
+          <input type="date" className="input" value={form.date} onChange={e => set('date', e.target.value)} />
+        </div>
+        <div>
+          <label className="label">Alıcı Adı <span className="text-red-500">*</span></label>
+          <input className="input" value={form.buyer_name} onChange={e => set('buyer_name', e.target.value)} placeholder="Ör: Seasons Agro Sdn Bhd" />
+        </div>
+        <div>
+          <label className="label">Alıcı Adresi</label>
+          <textarea className="input" rows={2} value={form.buyer_address} onChange={e => set('buyer_address', e.target.value)} />
+        </div>
+        <div>
+          <label className="label">Fatura No</label>
+          <input className="input" value={form.invoice_no} onChange={e => set('invoice_no', e.target.value)} />
+        </div>
+        <div>
+          <label className="label">Konteyner No</label>
+          <input className="input" value={form.container_no} onChange={e => set('container_no', e.target.value)} />
+        </div>
+        <div>
+          <label className="label">Seawaybill No</label>
+          <input className="input" value={form.seawaybill_no} onChange={e => set('seawaybill_no', e.target.value)} />
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <div className="col-span-2">
+            <label className="label">Tutar <span className="text-red-500">*</span></label>
+            <input type="number" min="0" step="any" className="input" value={form.amount} onChange={e => set('amount', e.target.value)} />
+          </div>
+          <div>
+            <label className="label">Para Birimi</label>
+            <select className="input" value={form.currency} onChange={e => set('currency', e.target.value)}>
+              {CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="sm:col-span-2">
+          <label className="label">Açıklama</label>
+          <textarea className="input" rows={3} value={form.description} onChange={e => set('description', e.target.value)} placeholder="Ör: Granny Smith 198 PCS kalite indirimi" />
+        </div>
+      </div>
+
+      <div className="flex justify-end gap-2">
+        <button type="button" className="btn-secondary" onClick={() => setForm(empty())} disabled={busy}>Temizle</button>
+        <button type="button" className="btn-primary flex items-center gap-2" onClick={generate} disabled={busy}>
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+          PDF Oluştur
+        </button>
+      </div>
+    </div>
+  )
+}
+
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function CreditNotesPage() {
   const { showToast } = useToast()
@@ -407,6 +522,8 @@ export default function CreditNotesPage() {
           onSaved={load}
         />
       )}
+
+      <MemoCreditNoteSection />
     </div>
   )
 }

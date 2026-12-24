@@ -2533,4 +2533,106 @@ ${sigHTML(false, true, false)}
   }
 })
 
+// ─── Manual Credit Note — Memo Fruits (standalone, nothing is saved) ──────────
+const MEMO_LOGO = require('../memoLogo')
+const MEMO = {
+  name:    'MEMO FRUITS TARIM SANAYİ VE TİCARET LTD ŞTİ',
+  address: 'Adalet Mah. Manas Bulvarı No:39 İç Kapı No:2511 Bayraklı/İzmir',
+  web:     'WWW.MEMOFRUITS.COM | INFO@MEMOFRUITS.COM',
+  tax:     '6141733242',
+}
+
+router.post('/credit-note-memo', requireAuth, async (req, res) => {
+  try {
+    const b = req.body || {}
+    const str = (v, max) => String(v ?? '').trim().slice(0, max)
+    const cnNumber = str(b.cn_number, 40)
+    const buyerName = str(b.buyer_name, 200)
+    const amount = Number(b.amount)
+    const currency = ['USD', 'EUR', 'TRY', 'GBP'].includes(b.currency) ? b.currency : null
+    if (!cnNumber) return res.status(400).json({ error: 'Credit note numarası zorunlu' })
+    if (!buyerName) return res.status(400).json({ error: 'Alıcı adı zorunlu' })
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Geçerli bir tutar girin' })
+    if (!currency) return res.status(400).json({ error: 'Geçersiz para birimi' })
+
+    const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))
+    const issueDate = fmtDate(dateOk ? b.date + 'T12:00:00' : new Date())
+    const buyerAddress = str(b.buyer_address, 500)
+    const invoiceNo = str(b.invoice_no, 60) || '—'
+    const containerNo = str(b.container_no, 60) || '—'
+    const seawaybillNo = str(b.seawaybill_no, 60) || '—'
+    const description = str(b.description, 1000)
+    const nl2br = t => esc(t).replace(/\r?\n/g, '<br>')
+
+    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: Calibri, Carlito, 'Segoe UI', Arial, sans-serif; color: #111; font-size: 10pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { width: 210mm; height: 297mm; padding: 14mm 16mm 10mm; display: flex; flex-direction: column; page-break-after: avoid; overflow: hidden; }
+.lh-logo { width: 62mm; display: block; }
+.lh-name { font-weight: 700; font-size: 9pt; margin-top: 1mm; }
+.lh-sub { font-size: 8pt; line-height: 1.5; }
+.title { text-align: center; font-weight: 700; font-size: 13pt; margin: 12mm 0 3mm; letter-spacing: 0.5px; }
+.meta { display: flex; justify-content: center; gap: 12mm; font-size: 9pt; margin-bottom: 8mm; }
+.meta b { font-weight: 700; }
+.party { display: flex; gap: 6mm; margin: 0 0 5mm 2mm; line-height: 1.5; }
+.party .k { width: 18mm; flex-shrink: 0; }
+.party .v b { font-weight: 700; }
+table { width: 100%; border-collapse: collapse; margin-top: 4mm; }
+th, td { border: 1px solid #111; padding: 1.6mm 3mm; font-size: 9.5pt; }
+th { font-weight: 700; text-align: center; }
+td.c { text-align: center; }
+td.r, th.r { text-align: right; }
+.desc { margin-top: 5mm; font-size: 9.5pt; line-height: 1.5; }
+.desc .h { font-weight: 700; margin-bottom: 1mm; }
+.note { margin-top: 6mm; font-size: 8pt; color: #444; line-height: 1.5; }
+.spacer { flex: 1; }
+.esign { border: 1px solid #cfcfcf; border-radius: 1.5mm; padding: 2.5mm 4mm; display: flex; align-items: center; gap: 3mm; }
+.esign .ck { width: 7mm; height: 7mm; border-radius: 50%; background: #1f2937; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.esign .t1 { font-size: 7pt; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+.esign .t2 { font-size: 7pt; color: #555; margin-top: 0.5mm; }
+.foot { text-align: center; font-size: 7pt; color: #555; margin-top: 3mm; line-height: 1.5; }
+</style></head><body><div class="page">
+  <img class="lh-logo" src="${MEMO_LOGO}" alt="Memo">
+  <div class="lh-name">${esc(MEMO.name)}</div>
+  <div class="lh-sub">${esc(MEMO.address.toUpperCase())}<br>${esc(MEMO.web)}</div>
+
+  <div class="title">CREDIT NOTE</div>
+  <div class="meta"><div><b>Credit Note No:</b> ${esc(cnNumber)}</div><div><b>Date:</b> ${esc(issueDate)}</div></div>
+
+  <div class="party"><div class="k">Seller:</div><div class="v"><b>${esc(MEMO.name)}</b><br>${esc(MEMO.address)}<br>Tax No: ${esc(MEMO.tax)}</div></div>
+  <div class="party"><div class="k">Buyer:</div><div class="v"><b>${esc(buyerName)}</b>${buyerAddress ? '<br>' + nl2br(buyerAddress) : ''}</div></div>
+
+  <table>
+    <thead><tr><th>INVOICE NO.</th><th>CONTAINER NO.</th><th>SEAWAYBILL NO.</th></tr></thead>
+    <tbody><tr><td class="c">${esc(invoiceNo)}</td><td class="c">${esc(containerNo)}</td><td class="c">${esc(seawaybillNo)}</td></tr></tbody>
+  </table>
+
+  <table>
+    <thead><tr><th style="text-align:left;">DESCRIPTION</th><th class="r" style="width:42mm;">AMOUNT (${esc(currency)})</th></tr></thead>
+    <tbody><tr><td style="min-height:12mm;">${description ? nl2br(description) : 'Credit Note'}</td><td class="r"><b>${fmtNum(amount)}</b></td></tr></tbody>
+    <tfoot><tr><td class="r"><b>TOTAL CREDIT AMOUNT</b></td><td class="r"><b>${esc(currency)} ${fmtNum(amount)}</b></td></tr></tfoot>
+  </table>
+
+  <div class="note">This credit note is issued against the referenced invoice and represents a credit in favour of the buyer for the amount stated above. It does not constitute a tax invoice.</div>
+
+  <div class="spacer"></div>
+  <div class="esign">
+    <div class="ck"><svg width="12" height="12" viewBox="0 0 14 14" fill="none"><path d="M3 7L6 10L11 4" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div><div class="t1">Electronically Authorized</div><div class="t2">Signed by Memo Fruits · ${esc(MEMO.name)} · Tax No: ${esc(MEMO.tax)}</div></div>
+  </div>
+  <div class="foot">${esc(MEMO.name)}<br>${esc(MEMO.address)} · ${esc(MEMO.web)}</div>
+</div></body></html>`
+
+    const pdf = await htmlToPDF(html, { preferCSSPageSize: true, margin: { top: '0', right: '0', bottom: '0', left: '0' } })
+    const safeName = cnNumber.replace(/[^A-Za-z0-9 ._-]/g, '_')
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${safeName}.pdf"` })
+    res.send(pdf)
+  } catch (e) {
+    console.error('[PDF] credit-note-memo error:', e)
+    res.status(500).json({ error: 'PDF oluşturulamadı' })
+  }
+})
+
 module.exports = router
