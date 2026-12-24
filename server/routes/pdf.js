@@ -1645,6 +1645,34 @@ render();
 // ─── Route: Packing List Custom PDF (from editor POST) ───────────────────────
 
 // Helper: build one packing list page's HTML body (no wrap, no doctype)
+// Boxes per size (Size column) for the packing list summary line
+function packingSizeSummaryHTML (orderRows, isYerli) {
+  const map = new Map()
+  for (const r of orderRows) {
+    const boxes = parseFloat(r.boxes) || 0
+    const size = String(r.variety ?? '').trim()
+    if (!size && boxes === 0) continue
+    const key = size || '—'
+    map.set(key, (map.get(key) || 0) + boxes)
+  }
+  const groups = [...map.entries()].map(([size, boxes]) => ({ size, boxes })).sort((a, b) => {
+    const an = /^\d+$/.test(a.size), bn = /^\d+$/.test(b.size)
+    if (an && bn) return Number(a.size) - Number(b.size)
+    if (an) return -1
+    if (bn) return 1
+    return a.size.localeCompare(b.size)
+  })
+  if (groups.length === 0) return ''
+  const total = groups.reduce((sum, g) => sum + g.boxes, 0)
+  const cell = 'border:1px solid #d1e7dc;border-radius:1mm;padding:0.8mm 2.5mm;text-align:center;min-width:11mm;'
+  const chips = groups.map(g => `<div style="${cell}"><div style="font-size:4.5pt;color:#6b7280;font-weight:600;">${isYerli ? 'Boy' : 'Size'} ${esc(g.size)}</div><div style="font-size:7pt;font-weight:700;color:#111827;">${fmtNum(g.boxes, 0)}</div></div>`).join('')
+  return `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:1.5mm;margin:1mm 0 1.5mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+  <div style="font-size:5pt;font-weight:700;color:#0a5c3a;letter-spacing:0.5px;text-transform:uppercase;margin-right:1mm;">${isYerli ? 'Boya Göre Koli' : 'Boxes by Size'}</div>
+  ${chips}
+  <div style="${cell}background:#f0f7f4;border-color:#0a5c3a;"><div style="font-size:4.5pt;color:#0a5c3a;font-weight:700;">${isYerli ? 'Toplam Koli' : 'Total Boxes'}</div><div style="font-size:7pt;font-weight:800;color:#0a5c3a;">${fmtNum(total, 0)}</div></div>
+</div>`
+}
+
 function buildPackingListPageBody (so, containerNumber, orderRows, palletCount, pageIndex, totalPages, isYerli) {
   isYerli = isYerli || (so.sales_type === 'yerli')
   const totalBoxes = orderRows.reduce((s, r) => s + (parseFloat(r.boxes) || 0), 0)
@@ -1764,6 +1792,7 @@ ${isYerli ? `
   </tr>
 </table>
 </div>
+${packingSizeSummaryHTML(orderRows, isYerli)}
 ${qualitySection}
   </div>
   <div class="page-footer">
@@ -1872,7 +1901,7 @@ html, body { margin: 0; padding: 0; }
     // Available body height for table rows (A4=297mm, padding=8mm, header=28mm, parties=18mm,
     // shipment=22mm, pkg-strip=8mm, section-header=4mm, thead=6mm, tfoot=7mm, auth=12mm, footer=10mm)
     // Total fixed chrome ≈ 123mm → available = 297-123 = 174mm, use 168mm with safety margin
-    const AVAILABLE_MM = 168
+    const AVAILABLE_MM = 158
 
     // Determine yerli mode: body flag takes precedence, falls back to DB value
     const isYerliMode = bodyIsYerli !== undefined ? !!bodyIsYerli : (so.sales_type === 'yerli')

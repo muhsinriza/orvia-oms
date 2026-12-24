@@ -102,7 +102,7 @@ function StatusBar({ status, onStatusChange }) {
 const PALLET_FIELDS = [
   { key: 'label',   label: 'Pallet',          width: '110px' },
   { key: 'product', label: 'Product',          width: '130px' },
-  { key: 'variety', label: 'Size',             width: '110px' },
+  { key: 'variety', label: 'Size',             width: '110px', digits: true },
   { key: 'origin',  label: 'Origin',           width: '85px'  },
   { key: 'boxType', label: 'Box Type',         width: '100px' },
   { key: 'boxes',   label: 'Box Amount',       width: '80px', num: true },
@@ -137,6 +137,50 @@ function computeRow(row) {
     net:   net   > 0 ? net.toFixed(2)   : row.net,
     gross: gross > 0 ? gross.toFixed(2) : row.gross,
   }
+}
+
+// Boxes per size (Size column), summed from the pallet rows
+function sizeTotals(rows) {
+  const map = new Map()
+  for (const r of rows) {
+    const boxes = parseFloat(r.boxes) || 0
+    const size = String(r.variety ?? '').trim()
+    if (!size && boxes === 0) continue
+    const key = size || '—'
+    map.set(key, (map.get(key) || 0) + boxes)
+  }
+  return [...map.entries()]
+    .map(([size, boxes]) => ({ size, boxes }))
+    .sort((a, b) => {
+      const an = /^\d+$/.test(a.size), bn = /^\d+$/.test(b.size)
+      if (an && bn) return Number(a.size) - Number(b.size)
+      if (an) return -1
+      if (bn) return 1
+      return a.size.localeCompare(b.size)
+    })
+}
+
+function SizeSummary({ rows }) {
+  const groups = sizeTotals(rows)
+  if (groups.length === 0) return null
+  const total = groups.reduce((sum, g) => sum + g.boxes, 0)
+  return (
+    <div className="mt-4">
+      <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Boxes by size</div>
+      <div className="flex flex-wrap gap-2">
+        {groups.map(g => (
+          <div key={g.size} className="border border-gray-200 rounded-lg px-3 py-1.5 text-center min-w-[64px] bg-white">
+            <div className="text-[11px] text-gray-400 font-semibold">Size {g.size}</div>
+            <div className="text-base font-bold text-gray-700 tabular-nums">{g.boxes.toFixed(0)}</div>
+          </div>
+        ))}
+        <div className="border border-[#0a5c3a] bg-emerald-50 rounded-lg px-3 py-1.5 text-center min-w-[64px]">
+          <div className="text-[11px] text-[#0a5c3a] font-semibold">Total boxes</div>
+          <div className="text-base font-bold text-[#0a5c3a] tabular-nums">{total.toFixed(0)}</div>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 // ── PackingListEditor: reusable table editor for one container ─────────────────
@@ -308,7 +352,8 @@ function PackingListEditor({ order, containerNo, savedData, onDataChange, inputR
                       step={field.num ? 'any' : undefined}
                       readOnly={field.auto}
                       value={row[field.key]}
-                      onChange={e => !field.auto && updateCell(rowIdx, field.key, e.target.value)}
+                      inputMode={field.digits ? 'numeric' : undefined}
+                      onChange={e => !field.auto && updateCell(rowIdx, field.key, field.digits ? e.target.value.replace(/\D/g, '') : e.target.value)}
                       onKeyDown={e => !field.auto && handleKeyDown(e, rowIdx, fieldIdx)}
                       onFocus={e => { e.target.select(); lastFocused.current = { rowIdx, fieldIdx } }}
                       className={`w-full border rounded-lg px-2 py-1.5 text-sm transition-all ${field.auto ? 'bg-gray-50 text-gray-400 border-gray-100 cursor-default text-right' : field.num ? 'text-right border-gray-200 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 focus:outline-none bg-white' : 'border-gray-200 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 focus:outline-none bg-white'}`}
@@ -335,6 +380,7 @@ function PackingListEditor({ order, containerNo, savedData, onDataChange, inputR
             </tr>
           </tfoot>
         </table>
+        <SizeSummary rows={rows} />
       </div>
     </div>
   )
