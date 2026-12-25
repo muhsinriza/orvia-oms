@@ -14,6 +14,7 @@ import SuppliersPage from './pages/SuppliersPage'
 import CustomersPage from './pages/CustomersPage'
 import ProductsPage from './pages/ProductsPage'
 import CreditNotesPage from './pages/CreditNotesPage'
+import MemoPackingListPage from './pages/MemoPackingListPage'
 
 function ProtectedRoute() {
   const { user, loading } = useAuth()
@@ -45,6 +46,7 @@ function AppRoutes() {
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/products" element={<ProductsPage />} />
         <Route path="/credit-notes" element={<CreditNotesPage />} />
+        <Route path="/memo-packing-list" element={<MemoPackingListPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
